@@ -73,3 +73,23 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Ensure chat widget portal buttons are always clickable */
+#chat-widget-portal button {
+  border-color: transparent !important;
+  pointer-events: auto !important;
+}
+
+#chat-widget-portal {
+  pointer-events: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 2147483647;
+}
+
+#chat-widget-portal > * {
+  pointer-events: auto;
+}

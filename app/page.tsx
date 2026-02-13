@@ -1,36 +1,33 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { callAIAgent } from '@/lib/aiAgent'
 import { uploadAndTrainDocument } from '@/lib/ragKnowledgeBase'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { AiOutlineLoading3Quarters } from 'react-icons/ai'
 import { BsSend, BsDash, BsX, BsUpload, BsFileEarmarkText, BsCheckCircleFill, BsExclamationCircleFill, BsChatDotsFill, BsStars, BsShieldCheck, BsLightningChargeFill, BsGlobe } from 'react-icons/bs'
 
 const AGENT_ID = '698efb03ed4ba4329f382589'
 const RAG_ID = '698efaf07049059138dafefa'
 
-const THEME_VARS = {
-  '--background': '35 29% 95%',
-  '--foreground': '30 22% 14%',
-  '--card': '35 29% 92%',
-  '--card-foreground': '30 22% 14%',
-  '--primary': '27 61% 26%',
-  '--primary-foreground': '35 29% 98%',
-  '--secondary': '35 20% 88%',
-  '--secondary-foreground': '30 22% 18%',
-  '--accent': '43 75% 38%',
-  '--accent-foreground': '35 29% 98%',
-  '--muted': '35 15% 85%',
-  '--muted-foreground': '30 20% 45%',
-  '--border': '27 61% 26%',
-  '--input': '35 15% 75%',
-  '--ring': '27 61% 26%',
-} as React.CSSProperties
+const colors = {
+  background: 'hsl(35, 29%, 95%)',
+  foreground: 'hsl(30, 22%, 14%)',
+  card: 'hsl(35, 29%, 92%)',
+  primary: 'hsl(27, 61%, 26%)',
+  primaryFg: 'hsl(35, 29%, 98%)',
+  secondary: 'hsl(35, 20%, 88%)',
+  secondaryFg: 'hsl(30, 22%, 18%)',
+  accent: 'hsl(43, 75%, 38%)',
+  accentFg: 'hsl(35, 29%, 98%)',
+  muted: 'hsl(35, 15%, 85%)',
+  mutedFg: 'hsl(30, 20%, 45%)',
+  input: 'hsl(35, 15%, 75%)',
+  chatBg: 'hsl(35, 29%, 94%)',
+}
 
 interface ChatMessage {
   id: string
@@ -132,11 +129,11 @@ function formatInline(text: string) {
 function TypingIndicator() {
   return (
     <div className="flex items-start gap-2 px-4 py-2">
-      <div className="rounded-2xl rounded-tl-sm px-4 py-3" style={{ backgroundColor: 'hsl(35 20% 88%)' }}>
+      <div className="rounded-2xl rounded-tl-sm px-4 py-3" style={{ backgroundColor: colors.secondary }}>
         <div className="flex gap-1.5 items-center">
-          <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'hsl(30 20% 45%)', animationDelay: '0ms' }} />
-          <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'hsl(30 20% 45%)', animationDelay: '150ms' }} />
-          <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'hsl(30 20% 45%)', animationDelay: '300ms' }} />
+          <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: colors.mutedFg, animationDelay: '0ms' }} />
+          <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: colors.mutedFg, animationDelay: '150ms' }} />
+          <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: colors.mutedFg, animationDelay: '300ms' }} />
         </div>
       </div>
     </div>
@@ -145,29 +142,525 @@ function TypingIndicator() {
 
 function FeatureCard({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
   return (
-    <Card className="border-0 shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-1" style={{ backgroundColor: 'hsl(35 29% 92%)' }}>
+    <Card className="border-0 shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-1" style={{ backgroundColor: colors.card }}>
       <CardContent className="p-6">
-        <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)' }}>
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: colors.primary, color: colors.primaryFg }}>
           {icon}
         </div>
-        <h3 className="font-serif font-semibold text-lg mb-2" style={{ color: 'hsl(30 22% 14%)' }}>{title}</h3>
-        <p className="text-sm leading-relaxed" style={{ color: 'hsl(30 20% 45%)' }}>{description}</p>
+        <h3 className="font-serif font-semibold text-lg mb-2" style={{ color: colors.foreground }}>{title}</h3>
+        <p className="text-sm leading-relaxed" style={{ color: colors.mutedFg }}>{description}</p>
       </CardContent>
     </Card>
   )
 }
 
-function AgentStatusBar({ isActive }: { isActive: boolean }) {
-  return (
-    <div className="border-t py-3 px-4" style={{ borderColor: 'hsl(35 15% 85%)' }}>
-      <div className="flex items-center gap-2">
-        <div className={`w-2 h-2 rounded-full ${isActive ? 'animate-pulse' : ''}`} style={{ backgroundColor: isActive ? 'hsl(43 75% 38%)' : 'hsl(35 15% 85%)' }} />
-        <span className="text-xs" style={{ color: 'hsl(30 20% 45%)' }}>
-          {isActive ? 'Lyzr Website Assistant is responding...' : 'Lyzr Website Assistant'}
-        </span>
-      </div>
-    </div>
+function ChatWidget({
+  isOpen,
+  onOpen,
+  onClose,
+  messages,
+  displayMessages,
+  inputValue,
+  setInputValue,
+  isLoading,
+  onSendMessage,
+  onKeyDown,
+  uploadStatus,
+  uploadMessage,
+  onFileUpload,
+  hoveredMessageId,
+  setHoveredMessageId,
+  animateIn,
+  formatTime,
+  messagesEndRef,
+  inputRef,
+  fileInputRef,
+}: {
+  isOpen: boolean
+  onOpen: () => void
+  onClose: () => void
+  messages: ChatMessage[]
+  displayMessages: ChatMessage[]
+  inputValue: string
+  setInputValue: (v: string) => void
+  isLoading: boolean
+  onSendMessage: () => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  uploadStatus: 'idle' | 'uploading' | 'success' | 'error'
+  uploadMessage: string
+  onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
+  hoveredMessageId: string | null
+  setHoveredMessageId: (id: string | null) => void
+  animateIn: boolean
+  formatTime: (ts: number) => string
+  messagesEndRef: React.RefObject<HTMLDivElement | null>
+  inputRef: React.RefObject<HTMLInputElement | null>
+  fileInputRef: React.RefObject<HTMLInputElement | null>
+}) {
+  const [showUploadPanel, setShowUploadPanel] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const portalRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    // Create a dedicated portal container as a direct child of body
+    let container = document.getElementById('chat-widget-portal') as HTMLDivElement | null
+    if (!container) {
+      container = document.createElement('div')
+      container.id = 'chat-widget-portal'
+      document.body.appendChild(container)
+    }
+    portalRef.current = container
+    setMounted(true)
+
+    return () => {
+      // Cleanup on unmount
+      if (container && container.parentNode) {
+        container.parentNode.removeChild(container)
+      }
+    }
+  }, [])
+
+  if (!mounted || !portalRef.current) return null
+
+  const widget = (
+    <>
+      {/* Floating Chat Button */}
+      {!isOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            zIndex: 2147483647,
+            pointerEvents: 'auto',
+            isolation: 'isolate',
+          }}
+        >
+          <button
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              onOpen()
+            }}
+            type="button"
+            style={{
+              width: '56px',
+              height: '56px',
+              borderRadius: '50%',
+              backgroundColor: colors.primary,
+              color: colors.primaryFg,
+              border: 'none',
+              borderColor: 'transparent',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.15), 0 2px 4px rgba(0,0,0,0.1)',
+              transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              WebkitTapHighlightColor: 'transparent',
+              outline: 'none',
+              userSelect: 'none',
+              position: 'relative',
+              zIndex: 2147483647,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'scale(1.08)'
+              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.2), 0 3px 8px rgba(0,0,0,0.12)'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'scale(1)'
+              e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15), 0 2px 4px rgba(0,0,0,0.1)'
+            }}
+            aria-label="Open chat"
+          >
+            <BsChatDotsFill style={{ width: '24px', height: '24px' }} />
+          </button>
+        </div>
+      )}
+
+      {/* Expanded Chat Panel */}
+      {isOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            width: '380px',
+            height: '520px',
+            zIndex: 2147483647,
+            pointerEvents: 'auto',
+            isolation: 'isolate',
+            borderRadius: '16px',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            backgroundColor: colors.card,
+            boxShadow: '0 8px 30px rgba(0,0,0,0.12), 0 4px 10px rgba(0,0,0,0.08)',
+            opacity: animateIn ? 1 : 0,
+            transform: animateIn ? 'scale(1) translateY(0)' : 'scale(0.92) translateY(16px)',
+            transition: 'opacity 300ms ease, transform 300ms ease',
+          }}
+        >
+          {/* Chat Header */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 16px',
+              backgroundColor: colors.primary,
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'rgba(255,255,255,0.15)',
+                }}
+              >
+                <BsStars style={{ width: '16px', height: '16px', color: colors.primaryFg }} />
+              </div>
+              <div>
+                <h2 style={{ fontFamily: 'serif', fontWeight: 600, fontSize: '14px', color: colors.primaryFg, margin: 0 }}>Lyzr Assistant</h2>
+                <p style={{ fontSize: '12px', color: colors.primaryFg, opacity: 0.7, margin: 0 }}>Online</p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              {/* Upload Button */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setShowUploadPanel(!showUploadPanel)
+                }}
+                type="button"
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'transparent',
+                  color: colors.primaryFg,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
+                aria-label="Upload document"
+              >
+                <BsUpload style={{ width: '16px', height: '16px' }} />
+              </button>
+              {/* Minimize */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onClose()
+                }}
+                type="button"
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'transparent',
+                  color: colors.primaryFg,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
+                aria-label="Minimize chat"
+              >
+                <BsDash style={{ width: '16px', height: '16px' }} />
+              </button>
+              {/* Close */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onClose()
+                }}
+                type="button"
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'transparent',
+                  color: colors.primaryFg,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
+                aria-label="Close chat"
+              >
+                <BsX style={{ width: '16px', height: '16px' }} />
+              </button>
+            </div>
+          </div>
+
+          {/* Upload Panel (replaces Popover) */}
+          {showUploadPanel && (
+            <div
+              style={{
+                padding: '16px',
+                backgroundColor: colors.background,
+                borderBottom: `1px solid ${colors.muted}`,
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <h4 style={{ fontFamily: 'serif', fontWeight: 600, fontSize: '14px', color: colors.foreground, margin: 0 }}>Upload to Knowledge Base</h4>
+                <button
+                  onClick={() => setShowUploadPanel(false)}
+                  type="button"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: colors.mutedFg, padding: '4px' }}
+                >
+                  <BsX style={{ width: '16px', height: '16px' }} />
+                </button>
+              </div>
+              <p style={{ fontSize: '12px', color: colors.mutedFg, margin: '0 0 12px 0' }}>
+                Add documents (PDF, DOCX, TXT) to improve the assistant&apos;s knowledge.
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.txt"
+                onChange={onFileUpload}
+                style={{ display: 'none' }}
+                id="kb-upload"
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadStatus === 'uploading'}
+                type="button"
+                style={{
+                  width: '100%',
+                  border: `2px dashed ${colors.input}`,
+                  borderRadius: '8px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '8px',
+                  backgroundColor: 'transparent',
+                  color: colors.mutedFg,
+                  cursor: uploadStatus === 'uploading' ? 'not-allowed' : 'pointer',
+                  opacity: uploadStatus === 'uploading' ? 0.5 : 1,
+                  transition: 'border-style 0.2s',
+                }}
+                onMouseEnter={(e) => { if (uploadStatus !== 'uploading') e.currentTarget.style.borderStyle = 'solid' }}
+                onMouseLeave={(e) => { e.currentTarget.style.borderStyle = 'dashed' }}
+              >
+                {uploadStatus === 'uploading' ? (
+                  <AiOutlineLoading3Quarters className="animate-spin" style={{ width: '24px', height: '24px' }} />
+                ) : uploadStatus === 'success' ? (
+                  <BsCheckCircleFill style={{ width: '24px', height: '24px', color: 'hsl(140, 60%, 35%)' }} />
+                ) : uploadStatus === 'error' ? (
+                  <BsExclamationCircleFill style={{ width: '24px', height: '24px', color: 'hsl(0, 60%, 50%)' }} />
+                ) : (
+                  <BsFileEarmarkText style={{ width: '24px', height: '24px' }} />
+                )}
+                <span style={{ fontSize: '12px', textAlign: 'center' }}>
+                  {uploadMessage || 'Click to upload a file'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Messages Area */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {/* Welcome Message */}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <div
+                  style={{
+                    borderRadius: '16px',
+                    borderTopLeftRadius: '4px',
+                    padding: '12px 16px',
+                    maxWidth: '85%',
+                    backgroundColor: colors.secondary,
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                  }}
+                >
+                  <p style={{ fontSize: '14px', lineHeight: '1.65', color: colors.foreground, margin: 0 }}>
+                    Hi! I am here to help you learn about Lyzr. What would you like to know?
+                  </p>
+                </div>
+              </div>
+
+              {/* Messages */}
+              {displayMessages.map((msg) => (
+                <div
+                  key={msg.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                  }}
+                  onMouseEnter={() => setHoveredMessageId(msg.id)}
+                  onMouseLeave={() => setHoveredMessageId(null)}
+                >
+                  <div style={{ maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div
+                      style={{
+                        borderRadius: '16px',
+                        ...(msg.role === 'user' ? { borderTopRightRadius: '4px' } : { borderTopLeftRadius: '4px' }),
+                        padding: '12px 16px',
+                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                        backgroundColor: msg.role === 'user' ? colors.primary : colors.secondary,
+                        color: msg.role === 'user' ? colors.primaryFg : colors.foreground,
+                      }}
+                    >
+                      {msg.role === 'agent' ? renderMarkdown(msg.text) : (
+                        <p style={{ fontSize: '14px', lineHeight: '1.65', margin: 0 }}>{msg.text}</p>
+                      )}
+                    </div>
+                    {/* Sources */}
+                    {msg.role === 'agent' && Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', paddingLeft: '4px' }}>
+                        {msg.sources.map((source, idx) => (
+                          <a
+                            key={idx}
+                            href={source.startsWith('http') ? source : undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              fontSize: '12px',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              backgroundColor: colors.muted,
+                              color: colors.mutedFg,
+                              textDecoration: 'none',
+                              display: 'inline-block',
+                            }}
+                          >
+                            {(() => {
+                              if (source.startsWith('http')) {
+                                try { return new URL(source).hostname.replace('www.', '') } catch { return source.slice(0, 30) }
+                              }
+                              return source.length > 30 ? source.slice(0, 30) + '...' : source
+                            })()}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {/* Timestamp on hover */}
+                    {hoveredMessageId === msg.id && (
+                      <p style={{
+                        fontSize: '12px',
+                        paddingLeft: '4px',
+                        color: colors.mutedFg,
+                        margin: 0,
+                        textAlign: msg.role === 'user' ? 'right' : 'left',
+                      }}>
+                        {formatTime(msg.timestamp)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {/* Typing Indicator */}
+              {isLoading && <TypingIndicator />}
+
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+
+          {/* Agent Status */}
+          <div style={{ borderTop: `1px solid ${colors.muted}`, padding: '12px 16px', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div
+                className={isLoading ? 'animate-pulse' : ''}
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: isLoading ? colors.accent : colors.muted,
+                }}
+              />
+              <span style={{ fontSize: '12px', color: colors.mutedFg }}>
+                {isLoading ? 'Lyzr Website Assistant is responding...' : 'Lyzr Website Assistant'}
+              </span>
+            </div>
+          </div>
+
+          {/* Input Footer */}
+          <div style={{ padding: '4px 12px 12px', backgroundColor: colors.chatBg, flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                ref={inputRef}
+                type="text"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder="Ask about Lyzr..."
+                disabled={isLoading}
+                style={{
+                  flex: 1,
+                  height: '44px',
+                  padding: '0 16px',
+                  fontSize: '14px',
+                  borderRadius: '12px',
+                  border: `1px solid ${colors.input}`,
+                  backgroundColor: colors.background,
+                  color: colors.foreground,
+                  outline: 'none',
+                  opacity: isLoading ? 0.5 : 1,
+                }}
+              />
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSendMessage()
+                }}
+                disabled={!inputValue.trim() || isLoading}
+                type="button"
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.primary,
+                  color: colors.primaryFg,
+                  border: 'none',
+                  cursor: (!inputValue.trim() || isLoading) ? 'not-allowed' : 'pointer',
+                  opacity: (!inputValue.trim() || isLoading) ? 0.4 : 1,
+                  flexShrink: 0,
+                  transition: 'opacity 0.2s',
+                }}
+                aria-label="Send message"
+              >
+                {isLoading ? (
+                  <AiOutlineLoading3Quarters className="animate-spin" style={{ width: '20px', height: '20px' }} />
+                ) : (
+                  <BsSend style={{ width: '20px', height: '20px' }} />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
+
+  return createPortal(widget, portalRef.current!)
 }
 
 export default function Page() {
@@ -179,7 +672,6 @@ export default function Page() {
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle')
   const [uploadMessage, setUploadMessage] = useState('')
   const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null)
-  const [hasOpened, setHasOpened] = useState(false)
   const [animateIn, setAnimateIn] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -205,9 +697,6 @@ export default function Page() {
   const handleOpen = () => {
     setIsOpen(true)
     setAnimateIn(false)
-    if (!hasOpened) {
-      setHasOpened(true)
-    }
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         setAnimateIn(true)
@@ -217,6 +706,7 @@ export default function Page() {
 
   const handleClose = () => {
     setIsOpen(false)
+    setAnimateIn(false)
   }
 
   const handleSendMessage = async () => {
@@ -307,306 +797,153 @@ export default function Page() {
   }
 
   return (
-    <div style={THEME_VARS} className="min-h-screen relative" data-theme="heritage">
+    <div style={{ minHeight: '100vh', backgroundColor: colors.background }}>
       {/* Landing Page */}
-      <div className="min-h-screen relative z-0" style={{ backgroundColor: 'hsl(35 29% 95%)' }}>
-        {/* Header */}
-        <header className="border-b" style={{ borderColor: 'hsl(35 15% 85%)', backgroundColor: 'hsl(35 29% 92%)' }}>
-          <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'hsl(27 61% 26%)' }}>
-                <BsStars className="w-5 h-5" style={{ color: 'hsl(35 29% 98%)' }} />
-              </div>
-              <span className="font-serif text-xl font-bold tracking-wide" style={{ color: 'hsl(30 22% 14%)' }}>Lyzr</span>
+      {/* Header */}
+      <header style={{ borderBottom: `1px solid ${colors.muted}`, backgroundColor: colors.card }}>
+        <div className="max-w-6xl mx-auto" style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary }}>
+              <BsStars style={{ width: '20px', height: '20px', color: colors.primaryFg }} />
             </div>
-            <div className="flex items-center gap-3">
-              <label className="text-xs font-medium" style={{ color: 'hsl(30 20% 45%)' }}>Sample Data</label>
-              <Switch checked={showSampleData} onCheckedChange={setShowSampleData} />
-            </div>
+            <span style={{ fontFamily: 'serif', fontSize: '20px', fontWeight: 'bold', letterSpacing: '0.02em', color: colors.foreground }}>Lyzr</span>
           </div>
-        </header>
-
-        <main className="max-w-6xl mx-auto px-6">
-          {/* Hero */}
-          <section className="py-20 text-center">
-            <div className="max-w-3xl mx-auto">
-              <Badge className="mb-6 px-4 py-1.5 text-xs font-medium border-0" style={{ backgroundColor: 'hsl(43 75% 38%)', color: 'hsl(35 29% 98%)' }}>
-                Enterprise AI Agent Platform
-              </Badge>
-              <h1 className="font-serif text-5xl md:text-6xl font-bold leading-tight mb-6" style={{ color: 'hsl(30 22% 14%)', letterSpacing: '0.01em', lineHeight: '1.15' }}>
-                Welcome to Lyzr
-              </h1>
-              <p className="text-lg md:text-xl leading-relaxed mb-10 max-w-2xl mx-auto" style={{ color: 'hsl(30 20% 45%)', lineHeight: '1.65' }}>
-                Build, deploy, and manage autonomous AI agents for your enterprise.
-                Powered by advanced language models with enterprise-grade security.
-              </p>
-              <div className="flex items-center justify-center gap-4">
-                <button
-                  onClick={handleOpen}
-                  type="button"
-                  className="inline-flex items-center px-8 py-3 text-base font-medium rounded-lg border-0 transition-all duration-300 hover:opacity-90 cursor-pointer"
-                  style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)' }}
-                >
-                  <BsChatDotsFill className="w-5 h-5 mr-2" />
-                  Chat with our Assistant
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Features */}
-          <section className="pb-20">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <FeatureCard
-                icon={<BsStars className="w-6 h-6" />}
-                title="AI Agent Studio"
-                description="Create sophisticated AI agents with a visual no-code builder. Configure behaviors, tools, and knowledge bases effortlessly."
-              />
-              <FeatureCard
-                icon={<BsGlobe className="w-6 h-6" />}
-                title="Multi-Model Support"
-                description="Leverage the best AI models from OpenAI, Anthropic, Google, and more. Switch seamlessly between providers."
-              />
-              <FeatureCard
-                icon={<BsShieldCheck className="w-6 h-6" />}
-                title="Enterprise Security"
-                description="SOC2 compliant with advanced encryption, role-based access control, and audit logging for peace of mind."
-              />
-              <FeatureCard
-                icon={<BsLightningChargeFill className="w-6 h-6" />}
-                title="RAG Knowledge Bases"
-                description="Ground your agents in your own data. Upload documents, crawl websites, and create intelligent knowledge bases."
-              />
-            </div>
-          </section>
-
-          {/* Agent Info Section */}
-          <section className="pb-20">
-            <Card className="border shadow-sm" style={{ backgroundColor: 'hsl(35 29% 92%)', borderColor: 'hsl(35 15% 85%)' }}>
-              <CardContent className="p-6">
-                <h3 className="font-serif text-lg font-semibold mb-4" style={{ color: 'hsl(30 22% 14%)' }}>Powering This App</h3>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-2.5 h-2.5 rounded-full ${isLoading ? 'animate-pulse' : ''}`} style={{ backgroundColor: isLoading ? 'hsl(43 75% 38%)' : 'hsl(27 61% 26%)' }} />
-                    <span className="text-sm font-medium" style={{ color: 'hsl(30 22% 14%)' }}>Lyzr Website Assistant</span>
-                  </div>
-                  <Badge variant="outline" className="text-xs" style={{ borderColor: 'hsl(35 15% 85%)', color: 'hsl(30 20% 45%)' }}>
-                    {isLoading ? 'Processing' : 'Ready'}
-                  </Badge>
-                  <span className="text-xs" style={{ color: 'hsl(30 20% 45%)' }}>
-                    Answers questions about Lyzr products, features, pricing, and capabilities
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          </section>
-        </main>
-      </div>
-
-      {/* Floating Chat Widget - Minimized */}
-      {!isOpen && (
-        <button
-          onClick={handleOpen}
-          type="button"
-          className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 hover:scale-105 hover:shadow-xl cursor-pointer"
-          style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)', zIndex: 9999, position: 'fixed' }}
-          aria-label="Open chat"
-        >
-          <BsChatDotsFill className="w-6 h-6" />
-        </button>
-      )}
-
-      {/* Expanded Chat Panel */}
-      {isOpen && (
-        <div
-          className="fixed flex flex-col rounded-2xl shadow-2xl overflow-hidden"
-          style={{
-            bottom: '24px',
-            right: '24px',
-            width: '380px',
-            height: '520px',
-            zIndex: 9999,
-            position: 'fixed',
-            backgroundColor: 'hsl(35 29% 92%)',
-            opacity: animateIn ? 1 : 0,
-            transform: animateIn ? 'scale(1) translateY(0)' : 'scale(0.9) translateY(20px)',
-            transition: 'opacity 300ms ease, transform 300ms ease',
-          }}
-        >
-          {/* Chat Header */}
-          <div className="flex items-center justify-between px-4 py-3 shrink-0" style={{ backgroundColor: 'hsl(27 61% 26%)' }}>
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: 'hsla(35, 29%, 98%, 0.15)' }}>
-                <BsStars className="w-4 h-4" style={{ color: 'hsl(35 29% 98%)' }} />
-              </div>
-              <div>
-                <h2 className="font-serif font-semibold text-sm" style={{ color: 'hsl(35 29% 98%)' }}>Lyzr Assistant</h2>
-                <p className="text-xs opacity-70" style={{ color: 'hsl(35 29% 98%)' }}>Online</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              {/* KB Upload Popover */}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-white/10" style={{ color: 'hsl(35 29% 98%)' }} aria-label="Upload document">
-                    <BsUpload className="w-4 h-4" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-72 p-4" align="end" style={{ backgroundColor: 'hsl(35 29% 95%)', borderColor: 'hsl(35 15% 85%)' }}>
-                  <div className="space-y-3">
-                    <h4 className="font-serif font-semibold text-sm" style={{ color: 'hsl(30 22% 14%)' }}>Upload to Knowledge Base</h4>
-                    <p className="text-xs" style={{ color: 'hsl(30 20% 45%)' }}>Add documents (PDF, DOCX, TXT) to improve the assistant&apos;s knowledge.</p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.docx,.txt"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                      id="kb-upload"
-                    />
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploadStatus === 'uploading'}
-                      className="w-full border-2 border-dashed rounded-lg p-4 flex flex-col items-center gap-2 transition-colors hover:border-solid cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ borderColor: 'hsl(35 15% 75%)', color: 'hsl(30 20% 45%)' }}
-                    >
-                      {uploadStatus === 'uploading' ? (
-                        <AiOutlineLoading3Quarters className="w-6 h-6 animate-spin" />
-                      ) : uploadStatus === 'success' ? (
-                        <BsCheckCircleFill className="w-6 h-6" style={{ color: 'hsl(140 60% 35%)' }} />
-                      ) : uploadStatus === 'error' ? (
-                        <BsExclamationCircleFill className="w-6 h-6" style={{ color: 'hsl(0 60% 50%)' }} />
-                      ) : (
-                        <BsFileEarmarkText className="w-6 h-6" />
-                      )}
-                      <span className="text-xs text-center">
-                        {uploadMessage || 'Click to upload a file'}
-                      </span>
-                    </button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-              {/* Minimize */}
-              <button onClick={handleClose} className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-white/10" style={{ color: 'hsl(35 29% 98%)' }} aria-label="Minimize chat">
-                <BsDash className="w-4 h-4" />
-              </button>
-              {/* Close */}
-              <button onClick={handleClose} className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-white/10" style={{ color: 'hsl(35 29% 98%)' }} aria-label="Close chat">
-                <BsX className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Messages Area */}
-          <ScrollArea className="flex-1 overflow-hidden">
-            <div className="px-4 py-3 space-y-3">
-              {/* Welcome Message */}
-              <div className="flex items-start gap-2">
-                <div className="rounded-2xl rounded-tl-sm px-4 py-3 max-w-[85%] shadow-sm" style={{ backgroundColor: 'hsl(35 20% 88%)' }}>
-                  <p className="text-sm leading-relaxed" style={{ color: 'hsl(30 22% 14%)', lineHeight: '1.65' }}>
-                    Hi! I am here to help you learn about Lyzr. What would you like to know?
-                  </p>
-                </div>
-              </div>
-
-              {/* Messages */}
-              {displayMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                  onMouseEnter={() => setHoveredMessageId(msg.id)}
-                  onMouseLeave={() => setHoveredMessageId(null)}
-                >
-                  <div className="max-w-[85%] space-y-1">
-                    <div
-                      className={`rounded-2xl px-4 py-3 shadow-sm ${msg.role === 'user' ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
-                      style={msg.role === 'user'
-                        ? { backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)' }
-                        : { backgroundColor: 'hsl(35 20% 88%)', color: 'hsl(30 22% 14%)' }
-                      }
-                    >
-                      {msg.role === 'agent' ? renderMarkdown(msg.text) : (
-                        <p className="text-sm leading-relaxed" style={{ lineHeight: '1.65' }}>{msg.text}</p>
-                      )}
-                    </div>
-                    {/* Sources */}
-                    {msg.role === 'agent' && Array.isArray(msg.sources) && msg.sources.length > 0 && (
-                      <div className="flex flex-wrap gap-1 px-1">
-                        {msg.sources.map((source, idx) => (
-                          <a
-                            key={idx}
-                            href={source.startsWith('http') ? source : undefined}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs px-2 py-0.5 rounded-full transition-colors no-underline inline-block"
-                            style={{ backgroundColor: 'hsl(35 15% 85%)', color: 'hsl(30 20% 45%)' }}
-                          >
-                            {(() => {
-                              if (source.startsWith('http')) {
-                                try { return new URL(source).hostname.replace('www.', '') } catch { return source.slice(0, 30) }
-                              }
-                              return source.length > 30 ? source.slice(0, 30) + '...' : source
-                            })()}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                    {/* Timestamp on hover */}
-                    {hoveredMessageId === msg.id && (
-                      <p className={`text-xs px-1 ${msg.role === 'user' ? 'text-right' : 'text-left'}`} style={{ color: 'hsl(30 20% 45%)' }}>
-                        {formatTime(msg.timestamp)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
-
-              {/* Typing Indicator */}
-              {isLoading && <TypingIndicator />}
-
-              <div ref={messagesEndRef} />
-            </div>
-          </ScrollArea>
-
-          {/* Agent Status */}
-          <AgentStatusBar isActive={isLoading} />
-
-          {/* Input Footer */}
-          <div className="px-3 pb-3 pt-1 shrink-0" style={{ backgroundColor: 'hsl(35 29% 94%)' }}>
-            <div className="flex items-center gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask about Lyzr..."
-                disabled={isLoading}
-                className="flex-1 h-11 px-4 text-sm rounded-xl border outline-none transition-all duration-200 focus:ring-2 disabled:opacity-50"
-                style={{
-                  backgroundColor: 'hsl(35 29% 95%)',
-                  borderColor: 'hsl(35 15% 75%)',
-                  color: 'hsl(30 22% 14%)',
-                }}
-              />
-              <button
-                onClick={handleSendMessage}
-                disabled={!inputValue.trim() || isLoading}
-                className="w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)' }}
-                aria-label="Send message"
-              >
-                {isLoading ? (
-                  <AiOutlineLoading3Quarters className="w-5 h-5 animate-spin" />
-                ) : (
-                  <BsSend className="w-5 h-5" />
-                )}
-              </button>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <label style={{ fontSize: '12px', fontWeight: 500, color: colors.mutedFg }}>Sample Data</label>
+            <Switch checked={showSampleData} onCheckedChange={setShowSampleData} />
           </div>
         </div>
-      )}
+      </header>
 
+      <main className="max-w-6xl mx-auto" style={{ padding: '0 24px' }}>
+        {/* Hero */}
+        <section style={{ padding: '80px 0', textAlign: 'center' }}>
+          <div style={{ maxWidth: '768px', margin: '0 auto' }}>
+            <Badge className="mb-6 px-4 py-1.5 text-xs font-medium border-0" style={{ backgroundColor: colors.accent, color: colors.accentFg }}>
+              Enterprise AI Agent Platform
+            </Badge>
+            <h1 style={{ fontFamily: 'serif', fontSize: 'clamp(2.5rem, 5vw, 3.75rem)', fontWeight: 'bold', lineHeight: 1.15, marginBottom: '24px', color: colors.foreground, letterSpacing: '0.01em' }}>
+              Welcome to Lyzr
+            </h1>
+            <p style={{ fontSize: '1.125rem', lineHeight: 1.65, marginBottom: '40px', maxWidth: '640px', marginLeft: 'auto', marginRight: 'auto', color: colors.mutedFg }}>
+              Build, deploy, and manage autonomous AI agents for your enterprise.
+              Powered by advanced language models with enterprise-grade security.
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+              <button
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  handleOpen()
+                }}
+                type="button"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '12px 32px',
+                  fontSize: '16px',
+                  fontWeight: 500,
+                  borderRadius: '8px',
+                  border: 'none',
+                  borderColor: 'transparent',
+                  backgroundColor: colors.primary,
+                  color: colors.primaryFg,
+                  cursor: 'pointer',
+                  transition: 'opacity 0.2s',
+                  position: 'relative',
+                  zIndex: 10,
+                  outline: 'none',
+                  WebkitTapHighlightColor: 'transparent',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.9' }}
+                onMouseLeave={(e) => { e.currentTarget.style.opacity = '1' }}
+              >
+                <BsChatDotsFill style={{ width: '20px', height: '20px', marginRight: '8px' }} />
+                Chat with our Assistant
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Features */}
+        <section style={{ paddingBottom: '80px' }}>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <FeatureCard
+              icon={<BsStars className="w-6 h-6" />}
+              title="AI Agent Studio"
+              description="Create sophisticated AI agents with a visual no-code builder. Configure behaviors, tools, and knowledge bases effortlessly."
+            />
+            <FeatureCard
+              icon={<BsGlobe className="w-6 h-6" />}
+              title="Multi-Model Support"
+              description="Leverage the best AI models from OpenAI, Anthropic, Google, and more. Switch seamlessly between providers."
+            />
+            <FeatureCard
+              icon={<BsShieldCheck className="w-6 h-6" />}
+              title="Enterprise Security"
+              description="SOC2 compliant with advanced encryption, role-based access control, and audit logging for peace of mind."
+            />
+            <FeatureCard
+              icon={<BsLightningChargeFill className="w-6 h-6" />}
+              title="RAG Knowledge Bases"
+              description="Ground your agents in your own data. Upload documents, crawl websites, and create intelligent knowledge bases."
+            />
+          </div>
+        </section>
+
+        {/* Agent Info Section */}
+        <section style={{ paddingBottom: '80px' }}>
+          <Card className="border shadow-sm" style={{ backgroundColor: colors.card, borderColor: colors.muted }}>
+            <CardContent className="p-6">
+              <h3 style={{ fontFamily: 'serif', fontSize: '18px', fontWeight: 600, marginBottom: '16px', color: colors.foreground }}>Powering This App</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div
+                    className={isLoading ? 'animate-pulse' : ''}
+                    style={{
+                      width: '10px',
+                      height: '10px',
+                      borderRadius: '50%',
+                      backgroundColor: isLoading ? colors.accent : colors.primary,
+                    }}
+                  />
+                  <span style={{ fontSize: '14px', fontWeight: 500, color: colors.foreground }}>Lyzr Website Assistant</span>
+                </div>
+                <Badge variant="outline" className="text-xs" style={{ borderColor: colors.muted, color: colors.mutedFg }}>
+                  {isLoading ? 'Processing' : 'Ready'}
+                </Badge>
+                <span style={{ fontSize: '12px', color: colors.mutedFg }}>
+                  Answers questions about Lyzr products, features, pricing, and capabilities
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+
+      {/* Chat Widget - rendered via portal to document.body */}
+      <ChatWidget
+        isOpen={isOpen}
+        onOpen={handleOpen}
+        onClose={handleClose}
+        messages={messages}
+        displayMessages={displayMessages}
+        inputValue={inputValue}
+        setInputValue={setInputValue}
+        isLoading={isLoading}
+        onSendMessage={handleSendMessage}
+        onKeyDown={handleKeyDown}
+        uploadStatus={uploadStatus}
+        uploadMessage={uploadMessage}
+        onFileUpload={handleFileUpload}
+        hoveredMessageId={hoveredMessageId}
+        setHoveredMessageId={setHoveredMessageId}
+        animateIn={animateIn}
+        formatTime={formatTime}
+        messagesEndRef={messagesEndRef}
+        inputRef={inputRef}
+        fileInputRef={fileInputRef}
+      />
     </div>
   )
 }
