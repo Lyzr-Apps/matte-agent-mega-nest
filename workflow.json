@@ -1,0 +1,32 @@
+{
+  "nodes": [
+    {
+      "id": "input_node",
+      "type": "Input",
+      "label": "Visitor Chat Input",
+      "nodeCategory": "input"
+    },
+    {
+      "id": "lyzr_website_assistant",
+      "type": "Agent",
+      "label": "Lyzr Website Assistant",
+      "nodeCategory": "agent"
+    },
+    {
+      "id": "output_node",
+      "type": "Output",
+      "label": "Assistant Response",
+      "nodeCategory": "end"
+    }
+  ],
+  "edges": [
+    {
+      "source": "input_node",
+      "target": "lyzr_website_assistant"
+    },
+    {
+      "source": "lyzr_website_assistant",
+      "target": "output_node"
+    }
+  ]
+}

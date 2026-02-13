@@ -1,0 +1,20 @@
+{
+  "agent_name": "Lyzr Website Assistant",
+  "agent_id": "698efb03ed4ba4329f382589",
+  "description": "Answers visitor questions about Lyzr's products, features, pricing, and capabilities using website content as knowledge base. Maintains professional yet friendly tone.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "answer": "string",
+    "sources": [
+      "string"
+    ]
+  },
+  "example_response": {
+    "answer": "The agent's response to the visitor's question",
+    "sources": [
+      "sample string"
+    ]
+  }
+}

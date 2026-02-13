@@ -1,0 +1,12 @@
+{
+  "agents": {
+    "lyzr_website_assistant": {
+      "agent_id": "698efb03ed4ba4329f382589",
+      "name": "Lyzr Website Assistant",
+      "type": "single",
+      "has_knowledge_base": true,
+      "rag_id": "698efaf07049059138dafefa"
+    }
+  },
+  "workflow": "created"
+}
