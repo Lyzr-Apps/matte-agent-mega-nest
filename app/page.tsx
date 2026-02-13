@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { callAIAgent } from '@/lib/aiAgent'
 import { uploadAndTrainDocument } from '@/lib/ragKnowledgeBase'
 import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
@@ -308,9 +307,9 @@ export default function Page() {
   }
 
   return (
-    <div style={THEME_VARS} className="min-h-screen" data-theme="heritage">
+    <div style={THEME_VARS} className="min-h-screen relative" data-theme="heritage">
       {/* Landing Page */}
-      <div className="min-h-screen" style={{ backgroundColor: 'hsl(35 29% 95%)' }}>
+      <div className="min-h-screen relative z-0" style={{ backgroundColor: 'hsl(35 29% 95%)' }}>
         {/* Header */}
         <header className="border-b" style={{ borderColor: 'hsl(35 15% 85%)', backgroundColor: 'hsl(35 29% 92%)' }}>
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
@@ -342,14 +341,15 @@ export default function Page() {
                 Powered by advanced language models with enterprise-grade security.
               </p>
               <div className="flex items-center justify-center gap-4">
-                <Button
+                <button
                   onClick={handleOpen}
-                  className="px-8 py-3 text-base font-medium rounded-lg border-0 transition-all duration-300 hover:opacity-90"
+                  type="button"
+                  className="inline-flex items-center px-8 py-3 text-base font-medium rounded-lg border-0 transition-all duration-300 hover:opacity-90 cursor-pointer"
                   style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)' }}
                 >
                   <BsChatDotsFill className="w-5 h-5 mr-2" />
                   Chat with our Assistant
-                </Button>
+                </button>
               </div>
             </div>
           </section>
@@ -407,8 +407,9 @@ export default function Page() {
       {!isOpen && (
         <button
           onClick={handleOpen}
-          className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 hover:scale-105 hover:shadow-xl z-50"
-          style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)' }}
+          type="button"
+          className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-lg flex items-center justify-center transition-all duration-300 hover:scale-105 hover:shadow-xl cursor-pointer"
+          style={{ backgroundColor: 'hsl(27 61% 26%)', color: 'hsl(35 29% 98%)', zIndex: 9999, position: 'fixed' }}
           aria-label="Open chat"
         >
           <BsChatDotsFill className="w-6 h-6" />
@@ -418,12 +419,14 @@ export default function Page() {
       {/* Expanded Chat Panel */}
       {isOpen && (
         <div
-          className="fixed z-50 flex flex-col rounded-2xl shadow-2xl overflow-hidden"
+          className="fixed flex flex-col rounded-2xl shadow-2xl overflow-hidden"
           style={{
             bottom: '24px',
             right: '24px',
             width: '380px',
             height: '520px',
+            zIndex: 9999,
+            position: 'fixed',
             backgroundColor: 'hsl(35 29% 92%)',
             opacity: animateIn ? 1 : 0,
             transform: animateIn ? 'scale(1) translateY(0)' : 'scale(0.9) translateY(20px)',
